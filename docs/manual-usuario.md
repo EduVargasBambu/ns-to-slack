@@ -102,9 +102,10 @@ Si tu nivel aprueba por enlace (normalmente los CO-CEO), no necesitas usuario de
 4. El enlace **sirve 7 días** desde que llega el mensaje. Cada lunes (y con cada aviso nuevo) llega uno nuevo. Si abres uno vencido verás "Este enlace ya caducó o no es válido. El lunes recibirás uno nuevo en Slack."
 5. El enlace es personal: **no lo reenvíes**. Quien lo tenga puede aprobar en tu nombre mientras sea válido.
 
-> 📷 **Captura:** el mensaje directo con el botón "Revisar y autorizar".
->
-> 📷 **Captura:** el Centro de Autorización abierto por enlace, sin sesión de NetSuite.
+  ![Boton Revisar y Autorizar en Slack](img/manual/Boton_revisar_autorizar.png) 
+
+  ![Centro de autorización sin login](img/manual/Centro_autorizacion_sin_login.png) 
+
 
 ### Aprobar antes de la junta (Director)
 

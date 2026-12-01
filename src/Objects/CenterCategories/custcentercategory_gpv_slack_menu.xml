@@ -1,0 +1,37 @@
+<centercategory scriptid="custcentercategory_gpv_slack_menu">
+  <center>BASIC</center>
+  <centertab>BASICCENTERSETUP</centertab>
+  <label>Config. Slack | Centro de Aprobaciones</label>
+  <links>
+    <link>
+      <linklabel>Centro de Autorización</linklabel>
+      <linkobject>[scriptid=customscript_gpv_approval_center_sl.customdeploy_gpv_approval_center_sl]</linkobject>
+      <linktasktype>SCRIPT</linktasktype>
+      <shortlist>F</shortlist>
+    </link>
+    <link>
+      <linklabel>Concentrado Semanal</linklabel>
+      <linkobject>[scriptid=customrecord_gpv_payment_proposal]</linkobject>
+      <linktasktype>LIST</linktasktype>
+      <shortlist>F</shortlist>
+    </link>
+    <link>
+      <linklabel>Bitácora de autorización</linklabel>
+      <linkobject>[scriptid=customrecord_gpv_audit_log]</linkobject>
+      <linktasktype>LIST</linktasktype>
+      <shortlist>F</shortlist>
+    </link>
+    <link>
+      <linklabel>Nivel de aprobación</linklabel>
+      <linkobject>[scriptid=customrecord_gpv_approval_level]</linkobject>
+      <linktasktype>LIST</linktasktype>
+      <shortlist>F</shortlist>
+    </link>
+    <link>
+      <linklabel>Configuración de autorización</linklabel>
+      <linkobject>[scriptid=customrecord_gpv_config]</linkobject>
+      <linktasktype>LIST</linktasktype>
+      <shortlist>F</shortlist>
+    </link>
+  </links>
+</centercategory>

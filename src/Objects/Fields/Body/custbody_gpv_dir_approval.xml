@@ -8,7 +8,7 @@
   <help>Aprobación del Director en la autorización de pagos. La app la marca al aprobar en este nivel. Si ya viene marcada al generar el concentrado, la factura arranca en el nivel siguiente.</help>
   <isparent>F</isparent>
   <ismandatory>F</ismandatory>
-  <label>Aprobación Director TI</label>
+  <label>Aprobación Director</label>
   <searchlevel>2</searchlevel>
   <showinlist>T</showinlist>
   <storevalue>T</storevalue>

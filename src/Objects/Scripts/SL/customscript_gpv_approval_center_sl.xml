@@ -5,15 +5,19 @@
   <notifyadmins>F</notifyadmins>
   <notifyemails></notifyemails>
   <notifyowner>T</notifyowner>
+  <notifyuser>F</notifyuser>
   <scriptfile>[/SuiteScripts/gpv_payment_authorization/scripts/gpv_approval_center_sl.js]</scriptfile>
   <scriptdeployments>
     <scriptdeployment scriptid="customdeploy_gpv_approval_center_sl">
       <allemployees>T</allemployees>
       <allpartners>F</allpartners>
       <allroles>T</allroles>
+      <audslctrole></audslctrole>
+      <eventtype></eventtype>
       <isdeployed>T</isdeployed>
       <isonline>F</isonline>
       <loglevel>DEBUG</loglevel>
+      <runasrole>ADMINISTRATOR</runasrole>
       <status>RELEASED</status>
       <title>GPV - Centro de Autorización</title>
     </scriptdeployment>
@@ -22,6 +26,7 @@
       <allpartners>F</allpartners>
       <allroles>T</allroles>
       <audslctrole>ONLINE_FORM_USER</audslctrole>
+      <eventtype></eventtype>
       <isdeployed>T</isdeployed>
       <isonline>T</isonline>
       <loglevel>DEBUG</loglevel>

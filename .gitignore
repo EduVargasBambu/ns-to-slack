@@ -51,3 +51,6 @@ coverage
 
 # Editor plugin cache
 .impeccable/
+
+# Capturas del manual: solo locales, nunca al repo
+docs/img/
