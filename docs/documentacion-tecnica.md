@@ -1,10 +1,10 @@
 # Autorización de Pagos NetSuite ↔ Slack — Documentación técnica
 
-> Creado el 23 nov 2026. Borrador vivo. Se actualiza al cerrar cada pieza. Las secciones marcadas **(pendiente)** aún no están construidas.
+> Creado el 23 nov 2026. Se actualiza al cerrar cada pieza.
 
 ## 1. Propósito
 
-Que los directivos autoricen el pago de facturas de proveedor (CXP aceptadas) desde Slack o desde NetSuite, en orden y con bitácora, en lugar de WhatsApp y correo.
+Que los directivos autoricen el pago de facturas de proveedor (CXP aceptadas) en orden y con bitácora, en lugar de WhatsApp y correo. Slack avisa y lleva al Centro de Autorización en NetSuite, donde se aprueba; hoy no hay botones que aprueben dentro de Slack (ver 4.3).
 
 ## 2. Arquitectura
 
@@ -64,7 +64,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 | Registro | Para qué |
 |---|---|
 | `customrecord_gpv_config` | Configuración única: búsqueda de pendientes, canales de Tesorería y CXP, motivo obligatorio al descartar |
-| `customrecord_gpv_approval_level` | Un registro por nivel: orden, aprobador, suplente, campo de aprobación, SLA y casilla "Aprueba por enlace externo" (`custrecord_gpv_lvl_external_link`) |
+| `customrecord_gpv_approval_level` | Un registro por nivel: orden, aprobador, suplente, campo de aprobación, SLA (aún sin uso en el código) y casilla "Aprueba por enlace externo" (`custrecord_gpv_lvl_external_link`) |
 | `customrecord_gpv_payment_proposal` | Concentrado (una junta) |
 | `customrecord_gpv_proposal_line` | Línea del concentrado (una factura), con su estado y nivel |
 | `customrecord_gpv_audit_log` | Bitácora de cada acción |
@@ -74,7 +74,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 | Campo | Etiqueta | Uso |
 |---|---|---|
 | `custbody_gpv_authorization_status` | Estado de autorización de pago | Estado de la última línea (solo lectura) |
-| `custbody_gpv_dir_approval` | Aprobación Director TI | Casilla del nivel 1 |
+| `custbody_gpv_dir_approval` | Aprobación Director | Casilla del nivel 1 |
 | `custbody_gpv_cfo_approval` | CFO | Casilla del nivel 2 |
 | `custbody_gpv_ceo1_approval` | CO - CEO - BB | Casilla del nivel 3 |
 | `custbody_gpv_ceo2_approval` | CO - CEO - ECOVALLAS | Casilla del nivel 4 |
@@ -99,11 +99,11 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 ### 4.1 Concentrado semanal
 
 - **La búsqueda del cliente** define qué facturas entran y las columnas del CSV. La app le agrega por código: línea principal, "fuera de un concentrado activo" (estado vacío, Descartada o Vencida) y sus propias columnas (proveedor, `fxamount`, moneda, vencimiento y las casillas). Si alguien cambia las columnas de la búsqueda, la app no se rompe.
-- **Una factura = una línea.** El nivel inicial sale de las casillas (`gpv_legacy_lib`). Si había huecos, se limpian las casillas y se registra "Limpieza de aprobaciones previas" en la bitácora.
+- **Una factura = una línea.** El nivel inicial sale de las casillas (`gpv_legacy_lib`). Si había huecos, se limpian las casillas (salvo la del Director) y se registra "Limpieza de aprobaciones previas" en la bitácora.
 - **Reanudable:** cada factura queda Pendiente en cuanto se crea su línea y sale de la búsqueda. Si se acaban las unidades (se reservan 500 para el cierre), el script se reprograma solo y continúa en el mismo concentrado. Un segundo run el mismo día nunca crea otro concentrado.
 - **Cierre:** totales MXN y USD en el concentrado, CSV en `SuiteScripts/gpv_payment_authorization/proposals/` (`concentrado_AAAA-MM-DD.csv`, UTF-8 con BOM para Excel, casillas como Sí/No igual que en el Centro) ligado al concentrado, y resumen en Slack.
 - **Sin facturas:** no crea concentrado; publica "No hay facturas pendientes".
-- **Límites conocidos:** si una ejecución reprogramada arranca después de medianoche, abre un concentrado con la fecha nueva. Si el script se cae entre crear la línea y marcar la factura, la factura puede quedar con dos líneas.
+- **Límites conocidos:** si una ejecución reprogramada arranca después de medianoche, abre un concentrado con la fecha nueva. Si el script se cae entre crear la línea y marcar la factura, la factura puede quedar con dos líneas. Ninguno de los dos debería pasar en la operación normal (corre temprano y con pocas facturas); si pasa, avisar a desarrollo para corregirlo a mano.
 
 ### 4.2 Vencimiento semanal
 
@@ -125,7 +125,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 - `gpv_approval_service_lib` (`approve`, `discard`) es el núcleo de todas las vías. El nivel y el aprobador salen de la línea y de los niveles configurados, nunca de la petición. Puede aprobar el aprobador o el suplente del nivel en que va la línea.
 - Aprobar: marca la casilla del nivel en la factura y avanza la línea; en el último nivel la factura y la línea quedan **Autorizadas**.
 - Descartar: la factura queda Descartada y se limpian sus casillas, salvo la del Director; la línea guarda motivo y quién descartó. El motivo es obligatorio si así lo dice la Configuración.
-- Orden de escritura: factura → bitácora (con llave de idempotencia) → línea. Un doble clic o una línea que ya avanzó no escribe nada. Un intento de alguien que no es el aprobador se registra en la bitácora ("Intento no autorizado") y no cambia nada.
+- Orden de escritura: factura → bitácora (con llave de idempotencia `línea:nivel:acción`) → línea. La línea va al final porque es la que dice si falta trabajo: si el proceso se corta, la línea sigue en su nivel y el reintento repite la factura (mismos valores) y la bitácora (la llave evita duplicarla). La llave se revisa con una búsqueda antes de crear el registro; no es un candado contra dos peticiones simultáneas: si aprobador y suplente (o la misma persona en dos dispositivos) aprueban la misma línea casi a la vez, la factura y la línea quedan bien (las dos escriben los mismos valores), pero puede haber dos registros en la bitácora y dos DMs al siguiente nivel. Una línea que ya no está Pendiente devuelve `NOT_PENDING` y no escribe nada. Un intento de alguien que no es aprobador ni suplente del nivel actual devuelve `UNAUTHORIZED`, se registra en la bitácora ("Intento no autorizado") y no cambia nada; también pasa con una pestaña vieja: el Director aprueba en una y luego en otra cuando la línea ya está en el CFO. El doble clic en la misma página no llega aquí: el botón se bloquea mientras procesa.
 - Gobernanza: ~30 unidades por línea; un Suitelet tiene 1,000. El llamador pasa `hasBudget`: si se acaban las unidades, el servicio se detiene limpio y devuelve las líneas restantes como `NOT_PROCESSED` ("faltan N, da clic otra vez"). Nunca queda una línea a medias. Hoy el Centro procesa lo que alcance (~25-30 líneas) y el usuario da clic otra vez por el resto; mandar el excedente a segundo plano (Map/Reduce) es una idea, **no está construida**.
 
 ### 4.5 Centro de Autorización
@@ -148,6 +148,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 - **Presentación:** la página parte cada grupo en una tabla por moneda (USD, MXN y luego otras), con subtotal y "seleccionar todas" por tabla; en el celular el "seleccionar todas" es del grupo. La prioridad (`priority`, texto de la lista) se muestra como etiqueta junto al proveedor.
 - **Identidad visual** (probada en el sandbox en móvil): colores de Grupo Vallas (gris carbón, fondo blanco cálido, naranja solo en las acciones), definidos como variables CSS en `:root`. Tipografía Avenir; si no está, Nunito Sans desde Google Fonts y luego la del sistema (si la red bloquea Google Fonts, solo cambia la letra). El brief de diseño está en `PRODUCT.md`.
 - El empleado sale de `runtime.getCurrentUser()`, nunca de la petición; el servicio vuelve a validar el nivel.
+- **El deployment interno ejecuta como Administrador** (`runasrole`), igual que el externo (así está hoy; el rol mínimo antes de PROD sigue pendiente, ver 8): así ningún rol se topa con errores de permisos al leer o escribir facturas y registros GPV. Quién aprueba no cambia (sale de la sesión y se valida contra el nivel), pero **cualquier empleado de la audiencia** (hoy todos los roles y empleados) puede abrir el Centro, su "Ver detalle" y la vista de Tesorería. Para limitarlo, reducir la audiencia del deployment interno.
 - CSRF: los POST exigen JSON y el encabezado `X-GPV-Request: 1`. XSS: la página pinta todo con `textContent`.
 - Errores: solo `GPV_INVALID_REQUEST` y `GPV_DISCARD_REASON_REQUIRED` se muestran tal cual; lo demás se registra en el log y el usuario ve un mensaje genérico.
 - Lotes: ~25-30 líneas por clic; el resto vuelve como "faltan N, da clic otra vez" (`NOT_PROCESSED`).
@@ -157,7 +158,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 - **Tarjetas:** a ≤900 px (celulares y tabletas verticales) la tabla se cambia por tarjetas.
 - **"Ver detalle"** (`attachDetails`): por factura, todas las columnas de la búsqueda de pendientes configurada en Configuración GPV (la misma del CSV del lunes), filtrada a las facturas mostradas; omite los valores iguales a los ya visibles (proveedor, folio, fecha de factura, vencimiento y un importe igual al Monto); las casillas se muestran como Sí/No. Sin búsqueda (no configurada, borrada o sin permiso) el Centro funciona sin detalle y registra el error en el log; nunca lanza.
 - **"Vista completa":** solo en escritorio (≥1024 px); fijos la casilla, el proveedor, el folio (con enlace a la factura, salvo por enlace externo) y el monto, más una columna por columna de la búsqueda (se omiten las que solo repiten proveedor, folio o Monto); con muchas columnas la tabla se desplaza de lado; se recuerda en el navegador (`localStorage`).
-- **Una sola búsqueda para todos**, incluido el enlace externo de los CEOs: quien tenga un enlace válido ve esas columnas. Regla: nada sensible en la búsqueda (datos bancarios, notas internas, fórmulas con enlaces). Compartir la búsqueda (Audiencia) con los roles que usan el Centro. Evitar columnas de resumen (agrupadas/total): el detalle podría no aparecer.
+- **Una sola búsqueda para todos**, incluido el enlace externo de los CEOs: quien tenga un enlace válido ve esas columnas. Regla: nada sensible en la búsqueda (datos bancarios, notas internas, fórmulas con enlaces). La búsqueda es pública (sin restricción de audiencia). Evitar columnas de resumen (agrupadas/total): el detalle podría no aparecer.
 - Página v1 en HTML + JS sin framework. Si crece, se puede cambiar por la SPA (Preact) sin tocar el API.
 - **Probado en el sandbox:** datos de la factura, orden y pliegue por subsidiaria, "Ver detalle" (casillas como Sí/No, sin importe repetido) y "Vista completa". Falta Safari/iPhone reales (ver 8).
 
@@ -165,7 +166,7 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 
 | Cuándo | A quién | Dónde | Botón | Función |
 |---|---|---|---|---|
-| Lunes, al cerrar el concentrado | CXP | Canal de CXP | — | `buildProposalSummary` (en el script del lunes) |
+| Lunes, al cerrar el concentrado | CXP | Canal de CXP | — | `buildProposalSummary` (`gpv_proposal_message_lib`, la llama el script del lunes) |
 | Lunes | Todos los aprobadores con algo pendiente en cualquier concentrado (y el suplente, si el nivel aprueba por enlace) | DM | "Ver en NetSuite" o "Revisar y autorizar" (enlace externo) | `notifyAllApprovers` |
 | Lunes, facturas que nacieron autorizadas | Tesorería | Canal de Tesorería | "Ver autorizadas" | `notifyTreasury` |
 | Aprobar en el Centro | Quien aprobó | DM | — | `notifyApprover` |
@@ -174,14 +175,14 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 | Descartar en el Centro | CXP | Canal de CXP | — | `notifyDiscarded` |
 | Sábado (vencimiento) | Nadie | — | — | — |
 
-Desde el Centro, los cuatro avisos de aprobar y descartar salen de `notifyAfterAction`.
+Desde el Centro, los cuatro avisos de aprobar y descartar salen de `notifyAfterAction` (`gpv_notifier_lib`).
 
 - **DM al aprobador** (`gpv_notifier_lib.notifyLevels`): el lunes, a **todos** los aprobadores con algo pendiente en cualquier concentrado (`notifyAllApprovers`); y desde el Centro, al aprobador del siguiente nivel cuando unas líneas avanzan. El DM resume todo lo que esa persona tiene pendiente (la misma búsqueda del Centro) y trae el botón "Ver en NetSuite" al Centro. Un DM por persona aunque tenga varios niveles.
 - **Aviso a Tesorería** (`notifyTreasury`): cuando líneas quedan Autorizadas (en el Centro o al nacer autorizadas el lunes). El lunes solo avisa de las que **nacieron** autorizadas: las que tienen aprobación en la bitácora ya tuvieron su aviso, así que volver a correr el script no lo repite. Mensaje corto: cuántas facturas se autorizaron, total por moneda y botón "Ver autorizadas" a la vista de Tesorería del Centro, donde está el detalle.
 - **Aviso a CXP de descartes** (`notifyDiscarded`): al descartar en el Centro, mensaje al canal de CXP con quién descartó, el motivo (si lo hay) y hasta 20 facturas (proveedor, folio, monto); el resto como "…y N más". Las facturas regresan a pendientes para un concentrado futuro.
 - **Confirmación al aprobador** (`notifyApprover`): tras aprobar en el Centro, DM a quien aprobó con cuántas facturas, total por moneda, cuántas pasan a cada nivel y cuántas quedaron autorizadas. No se manda por descartes.
 - Requisitos: el **Usuario de Slack** (`custentity_gpv_slack_user`) capturado en el empleado; si falta, se registra en el log y no se le avisa. La app de Slack necesita `chat:write`.
-- Un aviso que falla se registra en el log y **nunca** deshace ni bloquea la aprobación. Los textos de NetSuite se escapan para que no generen menciones ni enlaces en Slack.
+- Un aviso que falla se registra en el registro de ejecución del script que lo mandó (**GPV - Concentrado semanal** para los del lunes; **GPV - Centro de Autorización** para los de aprobar y descartar) y **nunca** deshace ni bloquea la aprobación. Los textos de NetSuite se escapan para que no generen menciones ni enlaces en Slack.
 - El botón es solo un enlace, pero si la app de Slack tiene **Interactivity** encendida, Slack manda el clic a la Request URL; NetSuite la rechaza (405) y Slack muestra un ⚠️ junto al botón. Mantener Interactivity apagada hasta que exista el Cloudflare Worker.
 - **Aprobadores por enlace externo:** si el nivel tiene la casilla "Aprueba por enlace externo", el aprobador **y el suplente** reciben el DM con el botón "Revisar y autorizar", que apunta a la URL externa con `&t=<token>` (el lunes y tras cada avance). Los suplentes de niveles internos siguen sin DM.
 - Pendiente: avisar al suplente de niveles internos; actualizar el DM anterior (`chat.update`) en lugar de mandar uno nuevo.
@@ -193,8 +194,8 @@ Para los niveles cuyo aprobador no tiene usuario de NetSuite. Se activa con la c
 - **Token** (`gpv_link_token_lib`): `{employeeId}.{exp}.{hmac}`, HMAC-SHA256 con el API Secret `custsecret_gpv_link_key`. Vale 7 días desde que se manda el DM. Se verifica la firma en tiempo constante **antes** de revisar la caducidad y solo se acepta la forma canónica. **No se guarda en ningún lado** (sin estado). Cambiar el secreto invalida todos los enlaces.
 - **Deployment externo** `customdeploy_gpv_approval_center_ext`: mismo script que el interno, "Disponible sin inicio de sesión", ejecuta como Administrador. Audiencia: todos los roles, todos los empleados, rol `ONLINE_FORM_USER` (Online Form User) y **Subsidiarias vacías** (mismo hallazgo que el gateway, ver 4.3). Así está en el sandbox y así quedó en el XML para que un deploy de SDF no lo pise. La audiencia no da identidad: el empleado sale solo del token.
 - **Identidad:** en el deployment externo el empleado sale **solo** del encabezado `X-GPV-Token`, nunca de la petición ni de la sesión. En cada petición se revisa: token válido y vigente, empleado activo y que sea aprobador o suplente de un nivel con la casilla marcada. Cualquier falla devuelve el mismo mensaje: "Este enlace ya caducó o no es válido. El lunes recibirás uno nuevo en Slack."
-- **Cortar acceso:** desmarcar la casilla del nivel corta de inmediato los enlaces ya mandados; cambiar la clave los corta todos.
-- **Modo externo de la página:** el token viaja solo en el encabezado, el folio de la factura es texto (sin enlace a la factura) y no hay vista de Tesorería (`?view=authorized` solo funciona con sesión).
+- **Cortar acceso:** a una persona, desactivar su empleado o quitarla como aprobador o suplente del nivel; a un nivel, desmarcar su casilla; a todos, cambiar la clave. Las tres surten efecto de inmediato, también en enlaces ya mandados.
+- **Modo externo de la página:** el token llega en la URL del DM (`?t=`); la página lo lee de ahí y lo manda a las llamadas solo en el encabezado `X-GPV-Token`. Como queda en la URL, también queda en el historial del navegador: otra razón para no reenviar el enlace. El folio de la factura es texto (sin enlace a la factura) y no hay vista de Tesorería (`?view=authorized` solo funciona con sesión).
 - **Bitácora:** las acciones salen con canal "Enlace externo".
 - Una sesión que no es un empleado real (p. ej. el usuario anónimo del deployment externo) se rechaza siempre en el deployment interno.
 - **Verificado en el sandbox:** el borde de NetSuite deja al navegador mandar el encabezado propio `X-GPV-Token` en el dominio externo (GET y POST), y `runtime.getCurrentScript().deploymentId` viene con valor en el deployment externo. Aprobar, descartar y cortar el acceso desmarcando la casilla funcionaron.
@@ -202,13 +203,13 @@ Para los niveles cuyo aprobador no tiene usuario de NetSuite. Se activa con la c
 
 ## 5. Puesta en marcha (sandbox o PROD)
 
-Guía para instalar la app en una cuenta nueva. Seguir los pasos en orden: varios dependen del anterior. Lo marcado **(a confirmar)** no se ha probado con un rol distinto de Administrador.
+Guía para instalar la app en una cuenta nueva. Seguir los pasos en orden: varios dependen del anterior.
 
 ### 5.1 Antes de empezar
 
 - [ ] Workspace de Slack del cliente y una persona con permiso para instalar apps en él.
 - [ ] Canales creados: uno de **Tesorería** y uno de **CXP**.
-- [ ] Usuarios de NetSuite para los 4 aprobadores (Director, CFO, CO-CEO 1, CO-CEO 2) y para Tesorería.
+- [ ] Usuarios de NetSuite para el Director, el CFO y Tesorería. Los CO-CEO solo necesitan registro de empleado si aprueban por enlace externo (4.7); si no, también usuario de NetSuite.
 - [ ] Definida con CXP la búsqueda guardada de facturas pendientes (qué facturas entran y qué columnas lleva el CSV).
 - [ ] Acceso a la cuenta de NetSuite con rol Administrador y la extensión SuiteCloud de VS Code configurada para esa cuenta.
 
@@ -226,21 +227,22 @@ Guía para instalar la app en una cuenta nueva. Seguir los pasos en orden: vario
 ### 5.3 Desplegar el proyecto SDF
 
 1. En VS Code, con la cuenta destino seleccionada: **SuiteCloud: Validate Project** (con servidor) y luego **SuiteCloud: Deploy Project**.
-2. Se crean: listas, registros personalizados, campos de factura, proveedor y empleado, scripts con sus deployments y los archivos del File Cabinet.
+2. Se crean: listas, registros personalizados, campos de factura, proveedor y empleado, scripts con sus deployments, los archivos del File Cabinet y el menú.
+   - **Menú** `custcentercategory_gpv_slack_menu`: categoría "Config. Slack | Centro de Aprobaciones" en la pestaña **Configuración** del **Centro Clásico** (`BASIC` / `BASICCENTERSETUP`), con ligas al Centro de Autorización (deployment interno) y a las listas de Concentrado, Bitácora, Nivel de aprobación y Configuración. Solo lo ven los roles del Centro Clásico; cada liga aparece a quien tiene acceso a lo que abre.
 3. Los deployments del lunes y del sábado llegan como **No programado**; se activan al final (5.9).
-4. **Gateway de Slack** (`customscript_gpv_slack_gateway_sl`): hoy no se usa (Slack no llega directo a NetSuite, ver 4.3) y ejecuta como Administrador. **Recomendación para PROD:** dejar su deployment sin desplegar hasta que exista el Worker y el rol mínimo. **(decisión pendiente)**
+4. **Gateway de Slack** (`customscript_gpv_slack_gateway_sl`): hoy no se usa (Slack no llega directo a NetSuite, ver 4.3) y ejecuta como Administrador. Se conserva a propósito: es la puerta de entrada para todo lo que venga de Slack hacia NetSuite (botones nativos detrás del Worker y, a futuro, comandos o un asistente con LLM), y ya resuelve la verificación de la firma. **Recomendación para PROD:** dejar su deployment sin desplegar hasta que exista el Worker y el rol mínimo. **(decisión pendiente)**
 5. **Prueba de humo** (`customscript_gpv_slack_smoke_test_ss`): útil para el paso 5.8; después se puede dejar sin programar.
 
 ### 5.4 API Secrets
 
 En **Configuración > Empresa > API Secrets**, crear:
 
-| ID | Valor |
-|---|---|
-| `custsecret_gpv_slack_bot_token` | Bot User OAuth Token (`xoxb-…`) |
-| `custsecret_gpv_slack_signing_secret` | Signing Secret |
+| ID | Valor | Scripts que lo usan |
+|---|---|---|
+| `custsecret_gpv_slack_bot_token` | Bot User OAuth Token (`xoxb-…`) | Concentrado semanal, Centro de Autorización y prueba de Slack |
+| `custsecret_gpv_slack_signing_secret` | Signing Secret | Solo el gateway de Slack; si no se despliega (5.3), se puede crear después |
 
-Permitir su uso a los scripts de la app (o a todos los scripts). Los avisos de Slack salen tanto de los scripts programados como del Centro de Autorización.
+Permitir su uso a esos scripts (o a todos los scripts).
 
 **Clave de enlaces externos** (solo si algún nivel aprueba por enlace):
 
@@ -256,7 +258,7 @@ La búsqueda **no viaja con SDF**: se crea a mano en cada cuenta (o se importa).
 2. **No** filtrar por las casillas de aprobación ni por el estado de autorización: la app agrega sus propios filtros (ver 4.1).
 3. Columnas: las que CXP quiera ver en el CSV. Recomendado agregar las 4 casillas de aprobación, moneda e importe.
 4. Anotar su ID (en el sandbox: `customsearch_gpv_slack_pending_bills`).
-5. **Es también el "Ver detalle" del Centro** (4.5): todas sus columnas salen ahí, para todos, incluidos los CEOs por enlace externo. Nada sensible (bancos, notas internas, fórmulas con enlaces), sin columnas de resumen (agrupadas/total), y **compartirla** (Audiencia) con los roles que usan el Centro; si un rol no la ve, su Centro queda sin detalle.
+5. **Es también el "Ver detalle" del Centro** (4.5): todas sus columnas salen ahí, para todos, incluidos los CEOs por enlace externo. Nada sensible (bancos, notas internas, fórmulas con enlaces), sin columnas de resumen (agrupadas/total). Marcarla como **pública**.
 
 ### 5.6 Configuración y niveles
 
@@ -282,11 +284,7 @@ La búsqueda **no viaja con SDF**: se crea a mano en cada cuenta (o se importa).
 1. **Usuario de Slack** en el registro de empleado de cada aprobador: en Slack, abrir su perfil → ⋮ → **Copiar ID de miembro** (`U0…`). Sin este dato no recibe DMs (se registra en el log).
 2. **Prioridad de Proveedor** (opcional): capturar Alto, Medio o Bajo en los proveedores que CXP quiera ordenar primero.
    **Descripción de proveedor** (opcional): a qué se dedica o qué suministra; se ve bajo el nombre en el Centro. La captura es del negocio.
-3. **Permisos de los roles** de aprobadores y Tesorería **(a confirmar)**. El Centro ejecuta con el rol del usuario y los registros de la app exigen permiso por registro, así que el rol necesita al menos:
-   - Factura de proveedor: **Editar** (aprobadores; la app marca las casillas y el estado).
-   - Proveedor y Empleado: **Ver**.
-   - Registros personalizados: Concentrado, Nivel de aprobación y Configuración GPV **Ver**; Línea de concentrado **Editar**; Bitácora **Crear**.
-   - Alternativa si no se quiere tocar los roles: que el deployment del Centro ejecute con un rol dedicado.
+3. **Permisos de los roles** de aprobadores y Tesorería: solo necesitan poder entrar a NetSuite. El Centro ejecuta como Administrador (4.5), así que no hace falta darles permisos sobre facturas ni registros GPV.
 4. El deployment del Centro está publicado para todos los roles y empleados; Tesorería entra a su vista con el botón del aviso (`?view=authorized`).
 5. **CEOs por enlace externo:** darlos de alta como empleados **sin acceso** a NetSuite, con su Usuario de Slack. El empleado debe estar activo.
 
@@ -298,13 +296,12 @@ La búsqueda **no viaja con SDF**: se crea a mano en cada cuenta (o se importa).
    - Resumen en el canal de CXP y CSV en `SuiteScripts/gpv_payment_authorization/proposals/`.
    - DM a cada aprobador con pendientes; en el log, `DMs a aprobadores: N`.
 4. Con el usuario de cada aprobador: abrir el Centro desde el DM, aprobar una factura y confirmar el DM de confirmación, el DM al siguiente nivel y, al final, el aviso a Tesorería. Descartar una y confirmar el aviso a CXP.
-5. **Datos de la factura y detalle** (la hace el usuario en el sandbox):
+5. **Datos de la factura y detalle**:
    1. Desplegar.
    2. Capturar la descripción en dos proveedores.
-   3. Compartir la búsqueda de pendientes con los roles del Centro.
-   4. Abrir el Centro en el celular y en escritorio: orden por subsidiaria, datos nuevos, "Ver detalle" y "Vista completa".
-   5. Abrir un enlace externo y confirmar lo mismo, sin enlace a la factura.
-6. **Enlace externo** (la hace el usuario en el sandbox):
+   3. Abrir el Centro en el celular y en escritorio: orden por subsidiaria, datos nuevos, "Ver detalle" y "Vista completa".
+   4. Abrir un enlace externo y confirmar lo mismo, sin enlace a la factura.
+6. **Enlace externo**:
    1. Desplegar el proyecto y crear el secreto `custsecret_gpv_link_key` (5.4).
    2. Marcar la casilla en el nivel 3 y poner como aprobador a un empleado de prueba sin acceso a NetSuite, con su Usuario de Slack.
    3. Correr el script del lunes y verificar que llega el DM con "Revisar y autorizar".
@@ -374,10 +371,11 @@ En `src/FileCabinet/SuiteScripts/gpv_payment_authorization/`. "Pura" quiere deci
 | Worker, opción A: reenvía el clic tal cual al gateway, sin guardar secretos (NetSuite verifica la firma). Opción B, solo si NetSuite cambia el filtro: Worker → RESTlet con TBA |
 | Centro v1 en HTML + JS sin framework en lugar de la SPA. Preact se descartó por ahora; migrar si llega a 3-4 vistas |
 | La aprobación del Director (nivel 1, fijo en código) es permanente: no se limpia al descartar, vencer ni por huecos |
-| Orden en el Centro por prioridad del proveedor → moneda → monto, leída del proveedor al momento; el CSV del lunes no cambia |
+| Orden en el Centro por subsidiaria → prioridad del proveedor → moneda → monto (en pantalla, subsidiaria → moneda → prioridad → monto; ver 4.5), con la prioridad leída del proveedor al momento; el CSV del lunes no cambia |
 | Vista de Tesorería (`?view=authorized`) abierta a cualquiera con acceso al Centro |
 | El lunes se manda DM a todos los aprobadores con pendientes de cualquier concentrado, no solo del recién generado |
 | Los CEOs (sin usuario de NetSuite) aprueban por enlace externo firmado (token HMAC de 7 días, sin estado) en un segundo deployment del Centro; se activa con una casilla por nivel. Ver 4.7 |
+| El deployment interno del Centro ejecuta como Administrador para evitar errores de permisos por rol; la identidad sigue saliendo de la sesión |
 | No se agrega descarga del CSV del concentrado en el Centro ni en Slack: se queda como propuesta para que la operación se haga en NetSuite y no regrese a Excel |
 | El Centro muestra más datos de la factura, ordena por subsidiaria y ofrece "Ver detalle" y "Vista completa" con las columnas de la búsqueda de pendientes (una sola para todos, también CEOs por enlace: nada sensible en ella) |
 
@@ -388,11 +386,17 @@ En `src/FileCabinet/SuiteScripts/gpv_payment_authorization/`. "Pura" quiere deci
 - Director por área: por ahora un solo aprobador.
 - La búsqueda de pendientes definitiva aún no existe (la del sandbox es de prueba).
 - El gateway ejecuta como Administrador: crear un rol mínimo antes de PROD, o no desplegarlo hasta tener el Worker (ver 5.3).
-- Permisos mínimos de los roles de aprobadores y Tesorería para el Centro: por confirmar (ver 5.7).
-- El deployment externo ejecuta como Administrador: crear un rol mínimo antes de PROD.
+- Los dos deployments del Centro ejecutan como Administrador: crear un rol mínimo antes de PROD. En el interno, además, cualquier empleado de la audiencia puede leer el Centro y la vista de Tesorería (ver 4.5).
 - El prototipo `../../NS to Slack/MR_Notificaciones_Slack_P2P.js` tiene el bot token de Slack escrito en el código: **revocarlo** y rotarlo.
 - Cuenta de Cloudflare de Grupo Vallas para el Worker (botones nativos en Slack).
 - Propuesta (no aprobada): botón "Descargar CSV" del concentrado en el Centro y en el resumen de CXP, con una ruta `?action=csv&proposal=N` del Suitelet que sirve el archivo ya ligado al concentrado. Se pospuso para no fomentar volver a Excel.
 - Safari/iPhone reales aún sin probar para tarjetas y "Ver detalle".
 - Avisos: DM al suplente de niveles internos; actualizar el DM anterior (`chat.update`) en lugar de mandar uno nuevo (ver 4.6).
 - Centro: vista de seguimiento para CXP y buscador.
+- Por analizar (preguntas abiertas de la revisión de la doc):
+  - Correr el vencimiento del sábado a mano: si es seguro a media semana.
+  - Zona horaria del script del lunes y qué define la fecha de la junta.
+  - Qué pasa con una línea Pendiente si su factura se edita, se paga o se borra durante la semana.
+  - Alertas si la reprogramación del lunes o del sábado falla (hoy solo queda en el registro de ejecución).
+- Cambio de aprobador a media semana: la persona nueva ve las líneas al momento, pero su DM llega hasta el siguiente aviso. Mejora: un User Event en el nivel de aprobación que, al cambiar aprobador o suplente, le mande el DM con lo que ya tiene pendiente.
+- Deshacer una aprobación o un descarte: hoy no se puede desde la app. Mejora para una siguiente versión: una pestaña del Centro con lo aprobado y descartado y la opción de revertirlo (con su registro en la bitácora).
