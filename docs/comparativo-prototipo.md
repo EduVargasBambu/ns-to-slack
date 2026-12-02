@@ -13,16 +13,29 @@ Sobre esa base se construyó una **aplicación** completa. Mantiene la idea orig
 - **Ciclo semanal completo:** concentrado del lunes, aprobación en orden, descarte con motivo, aviso a Tesorería y vencimiento del sábado.
 - **Una sola pieza instalable:** todos los objetos viven en un proyecto versionado que se instala igual en el sandbox y en producción.
 
+**Términos que usa este documento**
+
+| Término | Significado |
+|---|---|
+| CXP | Cuentas por Pagar |
+| Junta | La reunión semanal en la que se revisan las facturas por pagar |
+| Concentrado | La lista de facturas de una junta, que se genera cada lunes |
+| Sandbox | La cuenta de pruebas de NetSuite, copia de producción |
+| Suplente | Quien puede aprobar en lugar del aprobador de un nivel |
+| DM | Mensaje directo de Slack a una persona |
+
 ## 2. Qué cambió
+
+El objetivo del prototipo era probar la idea, así que es normal que dejara fuera temas de seguridad y operación. Las tablas muestran qué se agregó en cada tema.
 
 ### Seguridad
 
 | Tema | Prototipo | Aplicación |
 |---|---|---|
 | Token de Slack | Escrito dentro del código | Guardado en **API Secrets** de NetSuite; el código nunca lo contiene |
-| Quién aprueba y en qué nivel | Los definía el enlace (nivel, aprobador y búsqueda) | Salen de la sesión de NetSuite y del estado de cada factura; el enlace no decide nada |
+| Quién aprueba y en qué nivel | Los definía el enlace (nivel, aprobador y búsqueda) | Salen de la sesión de NetSuite (o del enlace firmado de cada persona) y del estado de cada factura; el enlace no decide el nivel ni la búsqueda |
 | Acceso sin usuario de NetSuite (CEOs) | La pantalla de aprobación era pública para cualquiera con el enlace | Enlace **personal, firmado y con caducidad de 7 días**; se revoca al instante por persona, por nivel o para todos |
-| Datos que se muestran en pantalla | Se insertaban tal cual en la página | Se muestran como texto, sin riesgo de que un dato ejecute código en el navegador |
+| Datos que se muestran en pantalla | Se insertaban tal cual en la página | Se muestran como texto, lo que evita que un dato ejecute código en el navegador |
 | Peticiones falsificadas | Sin protección | Cada acción exige una marca que solo envía la propia página |
 | Mensajes que llegan desde Slack | Sin verificación | Lista la verificación de la firma de Slack para la siguiente etapa (botones dentro de Slack) |
 
@@ -46,7 +59,7 @@ Sobre esa base se construyó una **aplicación** completa. Mantiene la idea orig
 |---|---|---|
 | Destinatarios | Un despliegue del script por aprobador, con su ID de Slack como parámetro | Un solo proceso avisa a todos los aprobadores según los niveles configurados |
 | Cambiar aprobadores o canales | Editar parámetros de scripts | Registros de configuración en NetSuite; no se toca código |
-| Lotes grandes | Sin control de unidades de NetSuite; un lote grande podía quedar a medias | Procesa por partes, nunca deja una factura a medias y reanuda solo |
+| Lotes grandes | Sin control de unidades de NetSuite; un lote grande podía quedar a medias | Procesa por partes, no deja facturas a medias al detenerse y reanuda solo |
 | Direcciones del sandbox | La URL de la pantalla estaba escrita en el código | Se calcula en cada cuenta; el mismo código sirve en sandbox y producción |
 | Campos de aprobación | Existían solo en el sandbox | Viajan con la aplicación |
 | Uso en el celular | Tabla de escritorio | Pantalla adaptada a celular (tarjetas) y a escritorio |
@@ -57,8 +70,8 @@ El prototipo eran dos scripts y varios campos creados a mano en el sandbox. La a
 
 | Ventaja | Qué significa para Grupo Vallas |
 |---|---|
-| **Todo en un solo paquete** | Listas, registros, campos, scripts, sus despliegues y el menú viajan juntos. No hay que recrear nada a mano. |
-| **Misma instalación en sandbox y producción** | Lo que se probó en el sandbox es exactamente lo que llega a producción. Se instala con un solo paso (validar y desplegar). |
+| **Todo en un solo paquete** | Listas, registros, campos, scripts, sus despliegues y el menú viajan juntos. Solo se capturan a mano las claves (API Secrets), la configuración, los niveles y la búsqueda de facturas. |
+| **Misma instalación en sandbox y producción** | El código y los objetos que se probaron en el sandbox son los mismos que llegan a producción. Se instala desde VS Code: validar y desplegar. |
 | **Historial de cambios** | Todo vive en un repositorio git: se sabe qué cambió, cuándo y por qué, y se puede volver a una versión anterior. |
 | **Revisión antes de instalar** | NetSuite valida el paquete antes de aplicarlo; los errores aparecen antes de llegar a la cuenta. |
 | **Sin choques con lo existente** | Todos los objetos llevan el prefijo `gpv` y no pisan campos ni scripts que ya existan en la cuenta. |
@@ -84,7 +97,7 @@ flowchart LR
 flowchart LR
     Lunes["Concentrado<br/>del lunes"] --> Linea["Línea por factura<br/>(estado y nivel)"]
     Lunes -->|"resumen y DMs"| Slack
-    Slack -->|"enlace"| Centro["Centro de<br/>Autorización"]
+    Slack -->|"enlace (sesión de NS<br/>o enlace firmado)"| Centro["Centro de<br/>Autorización"]
     Centro --> Servicio["Servicio de<br/>aprobación"]
     Servicio --> Factura
     Servicio --> Bitacora["Bitácora"]
@@ -95,7 +108,7 @@ flowchart LR
 
 - **Una sola lógica de negocio:** aprobar y descartar pasan siempre por el mismo servicio, venga la persona por NetSuite o por enlace. Las reglas no se repiten en varios lugares.
 - **El estado vive en NetSuite:** cada factura tiene una línea con su estado y su nivel. La pantalla solo muestra y pide; no decide.
-- **Slack avisa, NetSuite decide:** Slack lleva a la persona al Centro; la aprobación ocurre en NetSuite.
+- **Slack avisa, NetSuite decide:** Slack lleva a la persona al Centro; la aprobación ocurre en NetSuite, también la de quien entra por enlace sin usuario.
 
 ### La semana
 
@@ -119,16 +132,18 @@ flowchart LR
 | Proyecto versionado e instalable | ✅ | Proyecto SDF en git; misma instalación en sandbox y producción |
 | Secretos fuera del código | ✅ | Token de Slack y claves en API Secrets |
 | Bitácora de cada acción | ✅ | Registro propio, incluidos los intentos no autorizados |
-| Documentación | ✅ | Documentación técnica con guía de instalación, manual de usuario y este comparativo; ambos documentos pasaron una prueba de lectura |
+| Documentación | ✅ | Documentación técnica con guía de instalación, manual de usuario y este comparativo; los tres se revisaron con un lector sin contexto previo |
 | Probado en el sandbox | ✅ | Ciclo completo: concentrado, aprobación, descarte, enlace externo, Tesorería y vencimiento |
-| Pruebas de los procesos programados | ⏳ | Las reglas que usan tienen pruebas; los procesos completos se probaron en el sandbox |
+| Pruebas de los procesos programados | ⏳ | Los procesos del lunes y del sábado no tienen pruebas automáticas completas (sí sus reglas); se probaron a mano en el sandbox |
 
 ## 6. Pendientes antes de producción
 
 - **Revocar el token de Slack del prototipo:** sigue escrito en su código. Hay que revocarlo y generar uno nuevo.
+- **Rol mínimo:** hoy el Centro de Autorización (por NetSuite y por enlace) y el gateway de Slack se ejecutan como Administrador. Hay que crear un rol con solo los permisos que necesitan.
 - **Aceptación de Contraloría:** la aprobación electrónica en lugar de la firma autógrafa.
-- **Búsqueda definitiva de facturas** con CXP.
-- **Botones dentro de Slack (siguiente etapa):** requieren un servicio intermedio en Cloudflare con cuenta de Grupo Vallas.
+- **Búsqueda definitiva de facturas** con CXP. No viaja en el paquete: se crea a mano en producción.
+- **Captura en producción:** las claves en API Secrets, la configuración y los niveles de aprobación.
+- **Probar en Safari y iPhone reales** la vista de celular.
 
 ## 7. Mejoras propuestas
 
@@ -143,7 +158,7 @@ Ideas para siguientes versiones; ninguna está aprobada todavía. El esfuerzo es
 | **Aprobadas y descartadas, con opción de deshacer** | Una pestaña del Centro con lo que ya se aprobó o descartó y la opción de revertirlo, con su registro en la bitácora. Hoy un error se corrige a mano | Medio |
 | **Seguimiento para CXP** | Una vista del Centro con cada factura del concentrado, en qué nivel va, quién la tiene y cuántos días lleva ahí | Bajo |
 | **Recordatorios por tiempo de espera** | Si una factura lleva en un nivel más horas de las permitidas, se le recuerda al aprobador; si pasa el doble, se avisa al suplente y a CXP. Ver detalle abajo | Medio |
-| **Aviso al suplente** | Que el suplente reciba aviso solo cuando hace falta: cuando el aprobador está marcado como "fuera" (vacaciones) o con los recordatorios. Así no se duplican aprobaciones ni recibe avisos toda la semana | Bajo, junto con los recordatorios |
+| **Aviso al suplente** | Que el suplente reciba aviso solo cuando hace falta: cuando el aprobador está marcado como "fuera" (vacaciones) o con los recordatorios. Así no se duplican aprobaciones ni recibe avisos toda la semana | Bajo (después de los recordatorios) |
 | **Aviso al cambiar un aprobador** | Si se cambia el aprobador o el suplente de un nivel a media semana, la persona nueva recibe al momento lo que ya tiene pendiente, sin esperar al siguiente aviso | Bajo |
 | **Expediente completo** | Que solo entren al concentrado las facturas con XML, PDF y constancia | Por definir con CXP |
 
