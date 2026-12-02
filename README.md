@@ -67,9 +67,10 @@ Antes de escribir código, leer [`CONVENTIONS.md`](CONVENTIONS.md): idioma (cód
 
 - [Documentación técnica](docs/documentacion-tecnica.md): arquitectura, objetos, scripts, decisiones y la **guía de puesta en marcha** (sección 5).
 - [Manual de usuario](docs/manual-usuario.md): para aprobadores, CXP y Tesorería.
+- [Comparativo con el prototipo](docs/comparativo-prototipo.md): para TI y Dirección; qué cambió, por qué una aplicación SDF y checklist de calidad.
 
 ## Pendientes
 
 - Probar los permisos con roles distintos de Administrador y definir el rol mínimo del gateway antes de PROD.
-- Vista de seguimiento para CXP, buscador en el Centro y avisos al suplente.
+- Mejoras propuestas (buscador, factura urgente, recordatorios y más): ver `docs/comparativo-prototipo.md` sección 7.
 - Botones nativos en Slack mediante un Cloudflare Worker (requiere cuenta de Cloudflare de Grupo Vallas).

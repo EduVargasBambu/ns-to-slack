@@ -185,7 +185,7 @@ Desde el Centro, los cuatro avisos de aprobar y descartar salen de `notifyAfterA
 - Un aviso que falla se registra en el registro de ejecución del script que lo mandó (**GPV - Concentrado semanal** para los del lunes; **GPV - Centro de Autorización** para los de aprobar y descartar) y **nunca** deshace ni bloquea la aprobación. Los textos de NetSuite se escapan para que no generen menciones ni enlaces en Slack.
 - El botón es solo un enlace, pero si la app de Slack tiene **Interactivity** encendida, Slack manda el clic a la Request URL; NetSuite la rechaza (405) y Slack muestra un ⚠️ junto al botón. Mantener Interactivity apagada hasta que exista el Cloudflare Worker.
 - **Aprobadores por enlace externo:** si el nivel tiene la casilla "Aprueba por enlace externo", el aprobador **y el suplente** reciben el DM con el botón "Revisar y autorizar", que apunta a la URL externa con `&t=<token>` (el lunes y tras cada avance). Los suplentes de niveles internos siguen sin DM.
-- Pendiente: avisar al suplente de niveles internos; actualizar el DM anterior (`chat.update`) en lugar de mandar uno nuevo.
+- Hoy el suplente de niveles internos no recibe DM; `chat.update` se descartó (ver 8.1).
 
 ### 4.7 Aprobación por enlace externo (CEOs)
 
@@ -382,21 +382,36 @@ En `src/FileCabinet/SuiteScripts/gpv_payment_authorization/`. "Pura" quiere deci
 ## 8. Pendientes y riesgos
 
 - Contraloría debe aceptar la aprobación electrónica en lugar de la firma autógrafa.
-- "Expediente completo" (XML, PDF, Constancia) como filtro de entrada: por definir.
-- Director por área: por ahora un solo aprobador.
 - La búsqueda de pendientes definitiva aún no existe (la del sandbox es de prueba).
 - El gateway ejecuta como Administrador: crear un rol mínimo antes de PROD, o no desplegarlo hasta tener el Worker (ver 5.3).
 - Los dos deployments del Centro ejecutan como Administrador: crear un rol mínimo antes de PROD. En el interno, además, cualquier empleado de la audiencia puede leer el Centro y la vista de Tesorería (ver 4.5).
 - El prototipo `../../NS to Slack/MR_Notificaciones_Slack_P2P.js` tiene el bot token de Slack escrito en el código: **revocarlo** y rotarlo.
 - Cuenta de Cloudflare de Grupo Vallas para el Worker (botones nativos en Slack).
-- Propuesta (no aprobada): botón "Descargar CSV" del concentrado en el Centro y en el resumen de CXP, con una ruta `?action=csv&proposal=N` del Suitelet que sirve el archivo ya ligado al concentrado. Se pospuso para no fomentar volver a Excel.
 - Safari/iPhone reales aún sin probar para tarjetas y "Ver detalle".
-- Avisos: DM al suplente de niveles internos; actualizar el DM anterior (`chat.update`) en lugar de mandar uno nuevo (ver 4.6).
-- Centro: vista de seguimiento para CXP y buscador.
+- Cambio de aprobador a media semana: la persona nueva ve las líneas al momento, pero su DM llega hasta el siguiente aviso (mejora en 8.1).
+- Deshacer una aprobación o un descarte: hoy no se puede desde la app (mejora en 8.1).
 - Por analizar (preguntas abiertas de la revisión de la doc):
   - Correr el vencimiento del sábado a mano: si es seguro a media semana.
   - Zona horaria del script del lunes y qué define la fecha de la junta.
   - Qué pasa con una línea Pendiente si su factura se edita, se paga o se borra durante la semana.
-  - Alertas si la reprogramación del lunes o del sábado falla (hoy solo queda en el registro de ejecución).
-- Cambio de aprobador a media semana: la persona nueva ve las líneas al momento, pero su DM llega hasta el siguiente aviso. Mejora: un User Event en el nivel de aprobación que, al cambiar aprobador o suplente, le mande el DM con lo que ya tiene pendiente.
-- Deshacer una aprobación o un descarte: hoy no se puede desde la app. Mejora para una siguiente versión: una pestaña del Centro con lo aprobado y descartado y la opción de revertirlo (con su registro en la bitácora).
+
+### 8.1 Mejoras propuestas
+
+Ninguna está aprobada. La versión para Dirección, con esfuerzo aproximado, está en `comparativo-prototipo.md` sección 7.
+
+- **Buscador en el Centro:** caja en todas las vistas que filtre por folio, proveedor o monto; muestra estado, nivel y aprobador actual de la línea. Filtro en el cliente sobre lo que ya carga la página, o una ruta del Suitelet si debe incluir facturas fuera de la vista.
+- **Factura urgente:** casilla en la factura (la marca CXP). Un script (User Event o Suitelet de CXP) la mete al concentrado abierto sin esperar al lunes y manda el DM al aprobador del nivel; etiqueta en el Centro y aviso a Tesorería marcado como urgente al autorizarse. Definir qué pasa si no hay concentrado abierto.
+- **Pestañas de aprobadas y descartadas, con deshacer:** vistas del Centro sobre la bitácora y las líneas. Revertir = nueva acción de bitácora, regresar la línea al nivel anterior (o a Pendiente) y quitar la casilla de aprobación; respetar la aprobación permanente del Director.
+- **Vista de seguimiento para CXP:** `?view=tracking`, solo lectura, con nivel, aprobador y días en el nivel de cada línea del concentrado.
+- **Recordatorios por SLA:** usar el campo SLA de `customrecord_gpv_approval_level` (hoy sin uso). Requiere guardar en la línea desde cuándo está en su nivel. Scheduled Script cada pocas horas: al pasar el SLA, DM de recordatorio; al doble, DM al suplente y aviso al canal de CXP. Decidir si cuentan fines de semana y horas no laborales.
+- **Aviso al suplente:** solo cuando hace falta (aprobador marcado "fuera" en el nivel, o desde los recordatorios), para no duplicar aprobaciones ni mandar ruido. Hoy el suplente de niveles internos no recibe DM (ver 4.6).
+- **Aviso al cambiar aprobador:** User Event en `customrecord_gpv_approval_level` que, al cambiar aprobador o suplente, mande el DM con lo que ya tiene pendiente.
+- **Expediente completo** (XML, PDF y constancia) como filtro de entrada al concentrado: por definir con CXP.
+- **Canal de incidencias de TI:** campo de canal en Configuración; el lunes, el sábado y los avisos fallidos publican ahí si no terminan, si falla la reprogramación o si falla un aviso. Hoy solo queda en el registro de ejecución.
+- **Cambios de flujo importantes** (revisión de seguridad antes):
+  - Botones nativos en Slack: Cloudflare Worker → gateway (ver 5.3).
+  - Asistente con LLM en Slack: solo consulta, nunca aprueba. Usa el gateway detrás del Worker. Definir qué datos ve el proveedor de IA y el costo.
+  - Director por área: hoy un aprobador y un suplente por nivel, así que un solo Director. **Por confirmar** si el Director de área ya aprueba en otro flujo de NetSuite; si es así, el nivel 1 podría salir de la app. Si no, hace falta el área de cada factura, una tabla área → Director y cambiar cómo se asigna el nivel 1.
+- **Pospuestas o descartadas:**
+  - Botón "Descargar CSV" del concentrado en el Centro y en el resumen de CXP (ruta `?action=csv&proposal=N`): pospuesto para no fomentar volver a Excel.
+  - Actualizar el DM anterior (`chat.update`) en lugar de mandar uno nuevo: descartado; Slack no vuelve a notificar un mensaje editado.

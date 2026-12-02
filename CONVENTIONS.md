@@ -28,7 +28,7 @@ Los términos del negocio se traducen **siempre** con el glosario (sección 7). 
 | Scope | `@NModuleScope SameAccount` |
 | Sintaxis | `const`/`let` (nunca `var`), arrow functions, template literals, desestructuración |
 | Tipado | **JSDoc + `checkJs`** en `jsconfig.json`, con los tipos de `@hitc/netsuite-types`. Sin compilar TypeScript en SuiteScript |
-| SPA (Centro de Autorización) | **TypeScript + Vite + Preact**, en `ui-src/` |
+| Página del Centro de Autorización | **HTML + JS sin framework**, en `ui/gpv_approval_center.html`. Preact (SPA) se descartó por ahora; migrar si llega a 3-4 vistas |
 
 Para que `checkJs` revise el uso de los módulos de NetSuite, cada parámetro del factory que recibe un módulo `N/*` se anota inline:
 
@@ -72,7 +72,7 @@ Ejemplos: `gpv_line_state_machine_lib.js`, `gpv_slack_gateway_sl.js`, `gpv_dispa
 
 Tests: mismo nombre más `.test.js`. Ejemplo: `gpv_line_state_machine_lib.test.js`.
 
-Archivos que no son JS: mismo prefijo, `gpv_<name>.<ext>`. Ejemplo: `gpv_authorization_pdf.xml`. El build de la SPA conserva los nombres que genera Vite.
+Archivos que no son JS: mismo prefijo, `gpv_<name>.<ext>`. Ejemplo: `gpv_authorization_pdf.xml`.
 
 ## 5. IDs de objetos en NetSuite
 
@@ -116,8 +116,7 @@ Gpo_Vallas_NS_to_Slack/
       slack/      # cliente, verificación de firma, Block Kit, router de interacciones
       scripts/    # entry points (sl, mr, ue, ...)
       render/     # plantillas PDF (fase 5)
-      ui/         # páginas servidas por Suitelets (v1: HTML a mano; si pasa a SPA, será el build generado)
-  ui-src/          # código fuente de la SPA (TS + Vite + Preact)
+      ui/         # páginas servidas por Suitelets (HTML + JS sin framework)
   __tests__/       # replica la estructura de lib/ y slack/
   types/           # declaraciones globales para checkJs (p. ej. define de AMD)
   slack/manifest.yml   # Slack App Manifest versionado
@@ -127,7 +126,7 @@ Gpo_Vallas_NS_to_Slack/
 ### Reglas de arquitectura
 
 1. **Los entry points son delgados.** Leen la entrada, llaman a `lib/` o a `slack/` y responden. No tienen lógica de negocio.
-2. **`lib/` no sabe de canales.** No importa nada de `slack/` ni genera HTML. Slack y la SPA solo traducen entradas hacia el núcleo.
+2. **`lib/` no sabe de canales.** No importa nada de `slack/` ni genera HTML. Slack y el Centro de Autorización solo traducen entradas hacia el núcleo.
 3. **El nivel y el aprobador nunca salen de parámetros.** Se derivan del estado de la línea y del empleado autenticado.
 4. **Los IDs de NS se definen en un solo lugar:** `gpv_constants_lib.js`. Ningún script repite un ID de campo o de record como string.
 5. **Los valores que cambian se configuran en `customrecord_gpv_config` y `customrecord_gpv_approval_level`, nunca en el código:** IDs de búsqueda, canales, umbrales, aprobadores.
