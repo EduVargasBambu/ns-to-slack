@@ -2,6 +2,8 @@
 
 Los directivos de Grupo Vallas autorizan el pago de facturas de proveedor en orden (Director → CFO → CO-CEO 1 → CO-CEO 2), con avisos en Slack y una bitácora de cada acción. Sustituye la autorización por WhatsApp y correo.
 
+Desarrollado por **Bambú Tech Services** (Eduardo Vargas).
+
 Proyecto **SDF Account Customization** (un solo cliente), SuiteScript 2.1 con JSDoc.
 
 ## Cómo funciona
@@ -15,10 +17,10 @@ Durante la semana
   DM ─► "Ver en NetSuite" ─► Centro de Autorización (sesión de NS)
           ├─ Aprobar  ─► confirmación al aprobador · DM al siguiente nivel
           │               └─ último nivel: Autorizada ─► aviso a Tesorería ─► vista "Autorizadas por pagar"
-          └─ Descartar ─► aviso al canal de CXP · la factura regresa a pendientes
+          └─ Descartar ─► aviso al canal de CXP · la factura vuelve a quedar disponible
 
 Sábado (script programado)
-  Lo que siga Pendiente pasa a Vencida y regresa a pendientes; el concentrado se cierra.
+  Lo que siga Pendiente pasa a Vencida y vuelve a quedar disponible; el concentrado se cierra.
 ```
 
 Reglas principales:
@@ -43,7 +45,7 @@ src/
     scripts/    puntos de entrada (Suitelets y Scheduled Scripts)
     ui/         página del Centro de Autorización (HTML + JS)
 __tests__/      pruebas con Jest
-docs/           documentación técnica y manual de usuario
+docs/           documentación técnica, manual de usuario y comparativo con el prototipo
 types/          tipos compartidos de JSDoc
 ```
 

@@ -1,5 +1,7 @@
 # Autorización de Pagos con NetSuite y Slack — Manual de usuario
 
+> Desarrollado por **Bambú Tech Services** (Eduardo Vargas). Versión 1.0, diciembre 2026. Para dudas de uso, acude al administrador de NetSuite de Grupo Vallas.
+
 ## 1. ¿Qué es?
 
 Una forma de autorizar el pago de facturas de proveedor sin WhatsApp ni correos. **Slack avisa** a cada persona lo que le toca y la lleva al **Centro de Autorización en NetSuite**, donde se aprueba o se descarta. Cada acción queda registrada: quién, cuándo, desde dónde y, al descartar, por qué.
@@ -145,7 +147,7 @@ En la factura, marca la casilla **Aprobación Director**. Cuando entre al concen
 - **Prioridad de Proveedor:** en el registro del proveedor, el campo **Prioridad de Proveedor** (Alto, Medio o Bajo) define en qué orden salen sus facturas en el Centro de Autorización. Es opcional: los proveedores sin prioridad salen al final. Si cambias la prioridad, el orden se ajusta solo, incluso en concentrados que ya se generaron.
 
   > 📷 **Campo "Prioridad de Proveedor" en registro de proveedor.**
-  ![Campo de Prioridad de Proveedor](img/manual/Campo_prioridad_proveedor.png) 
+  ![Campo de Prioridad de Proveedor](img/manual/Campo_prioridad_proveedor_ns.png) 
 
 ## 7. Para Tesorería
 

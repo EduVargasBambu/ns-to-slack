@@ -2,6 +2,8 @@
 
 > Para TI y Dirección de Grupo Vallas. Compara el prototipo con el que arrancó el proyecto y la aplicación que lo sustituye. Detalle técnico: `documentacion-tecnica.md`. Uso diario: `manual-usuario.md`.
 
+> Desarrollado por **Bambú Tech Services**, Eduardo Vargas (eduardo.vargas@bambu-techservices.com · vargas.eduardo@gpovallas.com). Versión 1.0, diciembre 2026. Repositorio: `https://github.com/EduVargasBambu/ns-to-slack`.
+
 ## 1. Resumen
 
 El equipo de NetSuite de Grupo Vallas construyó un prototipo que probó la idea: avisar por Slack a cada directivo y llevarlo a una pantalla de NetSuite para aprobar facturas. Ese prototipo fue el punto de partida y confirmó que el flujo funciona.
@@ -147,7 +149,7 @@ flowchart LR
 
 ## 7. Mejoras propuestas
 
-Ideas para siguientes versiones; ninguna está aprobada todavía. El esfuerzo es aproximado: **bajo** (días), **medio** (una a dos semanas) y **alto** (varias semanas o depende de terceros).
+Ideas para siguientes versiones; ninguna está aprobada todavía. El esfuerzo es aproximado: **bajo** (días), **medio** (una a dos semanas) y **alto** (varias semanas o depende de terceros). Es una estimación orientativa, no una cotización.
 
 ### Para el día a día
 

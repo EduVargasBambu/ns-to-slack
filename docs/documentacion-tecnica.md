@@ -2,6 +2,8 @@
 
 > Creado el 23 nov 2026. Se actualiza al cerrar cada pieza.
 
+> Desarrollado por **Bambú Tech Services**, Eduardo Vargas (eduardo.vargas@bambu-techservices.com · vargas.eduardo@gpovallas.com). Repositorio: `https://github.com/EduVargasBambu/ns-to-slack`.
+
 ## 1. Propósito
 
 Que los directivos autoricen el pago de facturas de proveedor (CXP aceptadas) en orden y con bitácora, en lugar de WhatsApp y correo. Slack avisa y lleva al Centro de Autorización en NetSuite, donde se aprueba; hoy no hay botones que aprueben dentro de Slack (ver 4.3).
