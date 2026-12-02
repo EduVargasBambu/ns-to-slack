@@ -78,8 +78,8 @@ Casillas `custbody_gpv_*_approval` de la factura. La del nivel 1 (Director) es p
 | `custbody_gpv_authorization_status` | Estado de autorización de pago | Estado de la última línea (solo lectura) |
 | `custbody_gpv_dir_approval` | Aprobación Director | Casilla del nivel 1 |
 | `custbody_gpv_cfo_approval` | CFO | Casilla del nivel 2 |
-| `custbody_gpv_ceo1_approval` | CO - CEO - BB | Casilla del nivel 3 |
-| `custbody_gpv_ceo2_approval` | CO - CEO - ECOVALLAS | Casilla del nivel 4 |
+| `custbody_gpv_ceo1_approval` | CO - CEO - BB | Casilla del nivel 3; bloqueada en la factura (solo la marca la app) |
+| `custbody_gpv_ceo2_approval` | CO - CEO - ECOVALLAS | Casilla del nivel 4; bloqueada en la factura (solo la marca la app) |
 
 ### Otros
 
