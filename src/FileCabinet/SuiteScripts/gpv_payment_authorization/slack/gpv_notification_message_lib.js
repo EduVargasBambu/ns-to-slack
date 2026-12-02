@@ -156,7 +156,9 @@ define(['./gpv_proposal_message_lib'], (proposalMessage) => {
     return [
       `*🚫 ${n} ${n === 1 ? 'factura descartada' : 'facturas descartadas'}* por ${escapeMrkdwn(employeeName)}`,
       ...(reason ? [`Motivo: ${escapeMrkdwn(reason)}`] : []),
-      'Regresan a pendientes para un concentrado futuro.',
+      n === 1
+        ? 'Vuelve a quedar disponible para un concentrado futuro.'
+        : 'Vuelven a quedar disponibles para un concentrado futuro.',
       '',
       ...listed,
     ].join('\n');

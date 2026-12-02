@@ -151,7 +151,7 @@ describe('buildDiscardNotice', () => {
       [
         '*🚫 2 facturas descartadas* por Ana &lt;López&gt;',
         'Motivo: Falta &lt;XML&gt;',
-        'Regresan a pendientes para un concentrado futuro.',
+        'Vuelven a quedar disponibles para un concentrado futuro.',
         '',
         '• Proveedor &lt;1&gt; · F-1 · MXN $1,000.50',
         '• Proveedor &lt;2&gt; · F-2 · USD $1,000.50',
@@ -162,6 +162,7 @@ describe('buildDiscardNotice', () => {
   it('uses singular and omits the reason line when there is none', () => {
     const text = buildDiscardNotice({ lines: [line(1)], employeeName: 'Ana', reason: '' });
     expect(text).toContain('*🚫 1 factura descartada* por Ana');
+    expect(text).toContain('Vuelve a quedar disponible para un concentrado futuro.');
     expect(text).not.toContain('Motivo:');
   });
 
