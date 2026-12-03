@@ -1,6 +1,6 @@
 # Autorización de Pagos: del prototipo a la aplicación
 
-> Para TI y Dirección de Grupo Vallas. Compara el prototipo con el que arrancó el proyecto y la aplicación que lo sustituye. Detalle técnico: `documentacion-tecnica.md`. Uso diario: `manual-usuario.md`.
+> Para TI y Dirección de Grupo Vallas. Compara el prototipo con el que arrancó el proyecto y la aplicación que lo sustituye. Detalle técnico: `Documentación técnica Slack to NetSuite`. Uso diario: `Manual de Usuario Slack to NetSuite`.
 
 > Desarrollado por **Bambú Tech Services**, Eduardo Vargas (eduardo.vargas@bambu-techservices.com · vargas.eduardo@gpovallas.com). Versión 1.0, diciembre 2026. Repositorio: `https://github.com/EduVargasBambu/ns-to-slack`.
 
@@ -22,13 +22,11 @@ Sobre esa base se construyó una **aplicación** completa. Mantiene la idea orig
 | CXP | Cuentas por Pagar |
 | Junta | La reunión semanal en la que se revisan las facturas por pagar |
 | Concentrado | La lista de facturas de una junta, que se genera cada lunes |
-| Sandbox | La cuenta de pruebas de NetSuite, copia de producción |
 | Suplente | Quien puede aprobar en lugar del aprobador de un nivel |
-| DM | Mensaje directo de Slack a una persona |
 
 ## 2. Qué cambió
 
-El objetivo del prototipo era probar la idea, así que es normal que dejara fuera temas de seguridad y operación. Las tablas muestran qué se agregó en cada tema.
+Las tablas muestran qué se agregó en cada tema.
 
 ### Seguridad
 
@@ -37,7 +35,6 @@ El objetivo del prototipo era probar la idea, así que es normal que dejara fuer
 | Token de Slack | Escrito dentro del código | Guardado en **API Secrets** de NetSuite; el código nunca lo contiene |
 | Quién aprueba y en qué nivel | Los definía el enlace (nivel, aprobador y búsqueda) | Salen de la sesión de NetSuite (o del enlace firmado de cada persona) y del estado de cada factura; el enlace no decide el nivel ni la búsqueda |
 | Acceso sin usuario de NetSuite (CEOs) | La pantalla de aprobación era pública para cualquiera con el enlace | Enlace **personal, firmado y con caducidad de 7 días**; se revoca al instante por persona, por nivel o para todos |
-| Datos que se muestran en pantalla | Se insertaban tal cual en la página | Se muestran como texto, lo que evita que un dato ejecute código en el navegador |
 | Peticiones falsificadas | Sin protección | Cada acción exige una marca que solo envía la propia página |
 | Mensajes que llegan desde Slack | Sin verificación | Lista la verificación de la firma de Slack para la siguiente etapa (botones dentro de Slack) |
 
@@ -46,7 +43,7 @@ El objetivo del prototipo era probar la idea, así que es normal que dejara fuer
 | Tema | Prototipo | Aplicación |
 |---|---|---|
 | Registro de acciones | Solo el log técnico del script | **Bitácora** propia: quién, cuándo, nivel, canal y motivo. Lista para Contraloría |
-| Descartar una factura | No existía | Descarte con motivo (obligatorio si se configura) y aviso a CXP |
+| Descartar una factura | No existía | Descarte con motivo (obligatorio si se configura) y aviso a canal CXP |
 | Concentrado de la junta | No existía; cada nivel veía lo que arrojaba su búsqueda | Un **concentrado por junta**, generado cada lunes, con totales y archivo CSV |
 | Orden de aprobación | Cuatro búsquedas encadenadas, una por nivel | Una sola búsqueda; la aplicación lleva el nivel de cada factura |
 | Aviso a Tesorería | No existía | Aviso al autorizarse y vista de "autorizadas por pagar" |
@@ -140,12 +137,9 @@ flowchart LR
 
 ## 6. Pendientes antes de producción
 
-- **Revocar el token de Slack del prototipo:** sigue escrito en su código. Hay que revocarlo y generar uno nuevo.
-- **Rol mínimo:** hoy el Centro de Autorización (por NetSuite y por enlace) y el gateway de Slack se ejecutan como Administrador. Hay que crear un rol con solo los permisos que necesitan.
 - **Aceptación de Contraloría:** la aprobación electrónica en lugar de la firma autógrafa.
 - **Búsqueda definitiva de facturas** con CXP. No viaja en el paquete: se crea a mano en producción.
 - **Captura en producción:** las claves en API Secrets, la configuración y los niveles de aprobación.
-- **Probar en Safari y iPhone reales** la vista de celular.
 
 ## 7. Mejoras propuestas
 
@@ -159,7 +153,7 @@ Ideas para siguientes versiones; ninguna está aprobada todavía. El esfuerzo es
 | **Factura urgente** | CXP marca una factura como urgente y no espera al lunes: se avisa a los aprobadores en ese momento, se ve con una etiqueta en el Centro y Tesorería recibe un aviso marcado como urgente al autorizarse | Medio |
 | **Aprobadas y descartadas, con opción de deshacer** | Una pestaña del Centro con lo que ya se aprobó o descartó y la opción de revertirlo, con su registro en la bitácora. Hoy un error se corrige a mano | Medio |
 | **Seguimiento para CXP** | Una vista del Centro con cada factura del concentrado, en qué nivel va, quién la tiene y cuántos días lleva ahí | Bajo |
-| **Recordatorios por tiempo de espera** | Si una factura lleva en un nivel más horas de las permitidas, se le recuerda al aprobador; si pasa el doble, se avisa al suplente y a CXP. Ver detalle abajo | Medio |
+| **Recordatorios por tiempo de espera** | Si una factura lleva en un nivel más horas de las permitidas, se le recuerda al aprobador; si pasa el doble, se avisa al suplente y a CXP | Medio |
 | **Aviso al suplente** | Que el suplente reciba aviso solo cuando hace falta: cuando el aprobador está marcado como "fuera" (vacaciones) o con los recordatorios. Así no se duplican aprobaciones ni recibe avisos toda la semana | Bajo (después de los recordatorios) |
 | **Aviso al cambiar un aprobador** | Si se cambia el aprobador o el suplente de un nivel a media semana, la persona nueva recibe al momento lo que ya tiene pendiente, sin esperar al siguiente aviso | Bajo |
 | **Expediente completo** | Que solo entren al concentrado las facturas con XML, PDF y constancia | Por definir con CXP |
@@ -180,10 +174,3 @@ Cambian cómo se usa la aplicación y requieren una revisión de seguridad antes
 | **Asistente con IA en Slack** | Preguntar en lenguaje natural ("¿qué facturas tengo pendientes de USD?"). Solo consulta: nunca aprueba por sí mismo. Hay que definir qué datos puede ver el proveedor de IA y el costo por uso. Depende del servicio en Cloudflare | Alto |
 | **Director por área** | Hoy el nivel 1 admite un solo Director para todas las facturas. **Por confirmar:** si el Director de cada área ya aprueba antes en otro flujo de NetSuite, el nivel 1 podría salir de esta aplicación; si no, haría falta saber el área de cada factura y una tabla área → Director | Medio |
 
-### Recordatorios por tiempo de espera: cómo funcionarían
-
-1. Cada nivel tiene sus horas de espera (por ejemplo, 24 h), en un campo que ya existe en la configuración de niveles.
-2. Un proceso revisa cada pocas horas qué facturas llevan en su nivel más tiempo del permitido.
-3. Primer aviso: mensaje al aprobador ("Tienes 5 facturas esperando desde hace 30 h").
-4. Al doble del tiempo: aviso al suplente y al canal de CXP.
-5. Por decidir: si cuentan fines de semana y horas no laborales.
